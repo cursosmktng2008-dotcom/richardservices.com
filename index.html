@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Catálogo • Spotify & YouTube</title>
+  <meta name="description" content="Catálogo com Spotify Premium e YouTube Premium. Carrinho sem duplicar itens e desconto no combo." />
+  <style>
+    :root{
+      --bg1:#000; --bg2:#0a2540; --bg3:#064e3b; --bg4:#374151; --bg5:#7f1d1d;
+      --accent:#ffffff;
+      --brand:#10b981;
+      --card:#111827cc;
+      --card-border:#ffffff14;
+    }
+    *,:before,:after{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji","Segoe UI Emoji";
+      color:#e5e7eb; background:#000; overflow-x:hidden;
+    }
+    /* Fundo */
+    .bg-wrap{position:fixed; inset:0; z-index:-1; overflow:hidden}
+    canvas{position:absolute; inset:0; width:100%; height:100%}
+    .gradient{position:absolute; inset:0; filter:blur(60px); opacity:.35; animation:grad 18s linear infinite}
+    @keyframes grad{
+      0%{background:
+        radial-gradient(100vmax 100vmax at 10% 10%, var(--bg2), transparent),
+        radial-gradient(90vmax 90vmax at 90% 15%, var(--bg3), transparent),
+        radial-gradient(120vmax 120vmax at 50% 90%, var(--bg4), transparent)}
+      25%{background:
+        radial-gradient(100vmax 100vmax at 20% 20%, var(--bg3), transparent),
+        radial-gradient(90vmax 90vmax at 80% 20%, var(--bg4), transparent),
+        radial-gradient(120vmax 120vmax at 55% 85%, var(--bg5), transparent)}
+      50%{background:
+        radial-gradient(100vmax 100vmax at 15% 30%, var(--bg4), transparent),
+        radial-gradient(90vmax 90vmax at 85% 30%, var(--bg5), transparent),
+        radial-gradient(120vmax 120vmax at 50% 80%, var(--bg2), transparent)}
+      75%{background:
+        radial-gradient(100vmax 100vmax at 25% 25%, var(--bg5), transparent),
+        radial-gradient(90vmax 90vmax at 85% 25%, var(--bg2), transparent),
+        radial-gradient(120vmax 120vmax at 50% 80%, var(--bg3), transparent)}
+      100%{background:
+        radial-gradient(100vmax 100vmax at 10% 10%, var(--bg2), transparent),
+        radial-gradient(90vmax 90vmax at 90% 15%, var(--bg3), transparent),
+        radial-gradient(120vmax 120vmax at 50% 90%, var(--bg4), transparent)}
+    }
+    .dot-layer{
+      position:absolute; inset:0;
+      background-image:radial-gradient(circle at var(--x,50%) var(--y,50%), rgba(255,255,255,.2) 0 1px, transparent 2px);
+      background-size: 120px 120px;
+      animation: drift 30s linear infinite;
+    }
+    @keyframes drift{0%{transform:translate(0,0)}50%{transform:translate(30px,-40px)}100%{transform:translate(0,0)}}
+
+    /* Header */
+    header{
+      position:sticky; top:0; backdrop-filter: blur(10px);
+      background:rgba(0,0,0,.55);
+      border-bottom:1px solid rgba(255,255,255,.08);
+      z-index:10;
+      padding: 10px clamp(16px,2vw,32px);
+      user-select:none;
+      display:flex; align-items:center; gap:12px; justify-content:space-between;
+    }
+    header h1{font-weight:800; letter-spacing:.5px; margin:0; font-size:clamp(20px,3vw,32px)}
+    .hint{font-size:.9rem; opacity:.8; margin-top:2px; user-select:none}
+
+    /* Container */
+    .container{max-width:820px; margin:0 auto; padding:clamp(16px,2vw,32px)}
+
+    /* Grid */
+    .section{margin:28px 0}
+    .section h2{font-size:1.1rem; font-weight:700; margin:0 0 12px 0; color:#f3f4f6; user-select:none}
+    .grid{display:grid; grid-template-columns: 1fr; gap:10px}
+    @media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+
+    .item{
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+      padding:12px 14px;
+      background:var(--card);
+      border:1px solid var(--card-border);
+      border-radius:14px;
+      transition:transform .15s ease, background .2s ease, border-color .2s ease;
+      user-select:none;
+    }
+    .item:hover,.item:focus{transform:translateY(-2px); background:rgba(31,41,55,.7); border-color:rgba(255,255,255,.18); outline:none}
+    .name{font-size:.98rem; line-height:1.25; padding-right:8px; flex-grow:1}
+    .price{opacity:.9; margin-right:6px; font-weight:700}
+    .cta{
+      white-space:nowrap; background:var(--brand); color:#00110f; font-weight:800; border:none;
+      padding:8px 12px; border-radius:10px; cursor:pointer; user-select:none; transition: filter 0.2s ease;
+    }
+    .cta.added{background:#16a34a; filter:grayscale(.2); pointer-events:none}
+    .cta:hover,.cta:focus{filter:brightness(1.1); outline:none}
+
+    /* Combo banner */
+    .combo{
+      margin-top:8px; padding:12px; border-radius:14px;
+      background:linear-gradient(135deg,#1f2937,#0f172a);
+      border:1px dashed #ffffff30; font-weight:700;
+    }
+
+    /* Cart button */
+    .cart-fab{
+      position:fixed; right:16px; bottom:16px; z-index:20;
+      display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:16px;
+      background:linear-gradient(135deg,#16a34a,#22c55e);
+      color:#00110f; font-weight:900; border:none; box-shadow:0 10px 30px #0006; cursor:pointer;
+    }
+    .cart-fab small{background:#052e1a; color:#a7f3d0; padding:2px 8px; border-radius:999px; font-weight:800}
+
+    /* Cart drawer */
+    .drawer{position:fixed; inset:0; display:none; z-index:30}
+    .drawer.open{display:block}
+    .drawer .overlay{position:absolute; inset:0; background:#000a}
+    .drawer .panel{
+      position:absolute; right:0; top:0; bottom:0; width:min(520px,100%); background:#0b1220;
+      border-left:1px solid #ffffff14; padding:18px; overflow:auto;
+    }
+    .drawer h3{margin:0 0 12px 0; font-size:1.2rem}
+    .cart-row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px dashed #ffffff1f}
+    .cart-row .title{flex:1}
+    .totals{margin-top:16px; border-top:1px solid #ffffff1f; padding-top:12px; font-size:1rem}
+    .totals div{display:flex; justify-content:space-between; margin:6px 0}
+    .checkout{margin-top:16px; display:flex; gap:10px; flex-wrap:wrap}
+    .btn{border:none; cursor:pointer; padding:12px 14px; border-radius:12px; font-weight:800}
+    .btn.primary{background:#10b981; color:#00110f}
+    .btn.secondary{background:#111827; color:#e5e7eb; border:1px solid #ffffff1f}
+    .empty{opacity:.75; text-align:center; padding:18px 0}
+
+    footer{opacity:.7; font-size:.85rem; padding:24px 0; text-align:center; user-select:none}
+    a{color:#a5b4fc}
+  </style>
+</head>
+<body>
+  <!-- Fundo animado -->
+  <div class="bg-wrap">
+    <canvas id="matrixA"></canvas>
+    <canvas id="matrixB"></canvas>
+    <div class="gradient"></div>
+    <div class="dot-layer"></div>
+  </div>
+
+  <header>
+    <div>
+      <h1>Catálogo de Produtos</h1>
+      <div class="hint">Cada produto só pode ser adicionado <b>uma vez</b>. Combo com desconto automático 🎁</div>
+    </div>
+    <div class="hint" id="ruleText" aria-live="polite"></div>
+  </header>
+
+  <main class="container" id="app">
+    <section class="section">
+      <div class="grid" id="productGrid"></div>
+      <div class="combo" role="note" aria-live="polite">
+        ✨ <b>Combo (Spotify Premium + YouTube Premium)</b>: de R$ 39,98 por <b>R$ 36,98</b> (R$ 3,00 de desconto).
+      </div>
+    </section>
+  </main>
+
+  <footer class="container">
+    © <span id="year"></span> Richard. Todos os direitos reservados.
+  </footer>
+
+  <!-- Cart floating button -->
+  <button class="cart-fab" id="openCart" aria-haspopup="dialog" aria-controls="cartDrawer">
+    🛒 Carrinho <small id="cartCount">0</small>
+  </button>
+
+  <!-- Drawer -->
+  <div class="drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-labelledby="cartTitle">
+    <div class="overlay" id="closeCart" tabindex="0" aria-label="Fechar carrinho"></div>
+    <div class="panel">
+      <h3 id="cartTitle">Seu carrinho</h3>
+      <div id="cartList"></div>
+
+      <div class="totals" id="totals">
+        <div><span>Itens</span><strong id="itemsQty">0</strong></div>
+        <div><span>Subtotal</span><strong id="subtotal">R$ 0,00</strong></div>
+        <div><span>Desconto</span><strong id="discount">- R$ 0,00</strong></div>
+        <div><span>Total</span><strong id="total">R$ 0,00</strong></div>
+        <small style="opacity:.75">Regra: ao comprar <b>Spotify Premium</b> + <b>YouTube Premium</b>, você ganha <b>R$ 3,00</b> de desconto.</small>
+      </div>
+
+      <div class="checkout">
+        <button class="btn secondary" id="clearCart">Limpar</button>
+        <button class="btn primary" id="whatsappCheckout">Finalizar no WhatsApp</button>
+      </div>
+
+      <div class="empty" id="emptyMsg">Seu carrinho está vazio. Adicione produtos para ver aqui.</div>
+    </div>
+  </div>
+
+  <script>
+    // ======================= CONFIG =======================
+    // Número do WhatsApp (DDI+DDD+número, só dígitos)
+    const WHATSAPP_NUMBER = '5512997355477'; // ajuste se quiser
+
+    // Produtos (cada um pode ser adicionado apenas uma vez)
+    const PRODUCTS = [
+      { id: 'spotify', name: 'Spotify Premium', price: 19.99 },
+      { id: 'youtube', name: 'YouTube Premium', price: 19.99 },
+    ];
+
+    // Desconto do combo quando os DOIS produtos estiverem no carrinho
+    const COMBO_DISCOUNT = 3.00;
+
+    // ======================= HELPERS =======================
+    const BRL = new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' });
+
+    function hasCombo(cart){
+      return cart.has('spotify') && cart.has('youtube');
+    }
+
+    // ======================= STATE =======================
+    // Map id -> { id, name, price }
+    const state = { cart: new Map() };
+
+    // ======================= UI =======================
+    function renderProducts(){
+      const grid = document.getElementById('productGrid');
+      grid.innerHTML = '';
+      PRODUCTS.forEach(p => {
+        const item = document.createElement('div');
+        item.className = 'item';
+        item.tabIndex = 0;
+        item.setAttribute('role','group');
+        item.setAttribute('aria-label', `${p.name}. Preço ${BRL.format(p.price)}`);
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'name';
+        nameEl.textContent = p.name;
+
+        const priceEl = document.createElement('div');
+        priceEl.className = 'price';
+        priceEl.textContent = BRL.format(p.price);
+
+        const btn = document.createElement('button');
+        btn.className = 'cta';
+        btn.textContent = 'Adicionar';
+        btn.addEventListener('click', e => { e.stopPropagation(); toggleAdd(p, btn); });
+        item.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggleAdd(p, btn); }});
+
+        item.append(nameEl, priceEl, btn);
+        grid.appendChild(item);
+
+        // Atualiza o estado visual do botão (se já estiver no carrinho)
+        updateButtonState(p.id, btn);
+      });
+    }
+
+    function toggleAdd(product, btn){
+      if(state.cart.has(product.id)){
+        // já está: não permitir múltiplos
+        return;
+      }
+      state.cart.set(product.id, {...product});
+      updateCartUI();
+      updateButtonState(product.id, btn);
+      pulseCartFab();
+    }
+
+    function updateButtonState(productId, btn){
+      const added = state.cart.has(productId);
+      btn.textContent = added ? 'Selecionado' : 'Adicionar';
+      btn.classList.toggle('added', added);
+      btn.setAttribute('aria-pressed', added ? 'true' : 'false');
+    }
+
+    function updateAllButtons(){
+      // re-render simples
+      renderProducts();
+    }
+
+    function updateCartUI(){
+      const list = document.getElementById('cartList');
+      const emptyMsg = document.getElementById('emptyMsg');
+      list.innerHTML = '';
+
+      let subtotal = 0;
+      let totalQty = state.cart.size;
+
+      state.cart.forEach(({ id, name, price }) => {
+        subtotal += price;
+
+        const row = document.createElement('div');
+        row.className = 'cart-row';
+
+        const title = document.createElement('div');
+        title.className = 'title';
+        title.innerHTML = `<strong>${name}</strong><br><small>${BRL.format(price)}</small>`;
+
+        // Somente botão remover (quantidade fixa = 1)
+        const remove = document.createElement('button');
+        remove.className = 'btn secondary';
+        remove.textContent = 'Remover';
+        remove.addEventListener('click', () => {
+          state.cart.delete(id);
+          updateCartUI();
+          updateAllButtons();
+        });
+
+        const lineTotal = document.createElement('div');
+        lineTotal.innerHTML = `<strong>${BRL.format(price)}</strong>`;
+
+        row.append(title, remove, lineTotal);
+        list.appendChild(row);
+      });
+
+      // Totals
+      const discount = hasCombo(state.cart) ? COMBO_DISCOUNT : 0;
+      const total = Math.max(0, subtotal - discount);
+
+      document.getElementById('itemsQty').textContent = totalQty;
+      document.getElementById('subtotal').textContent = BRL.format(subtotal);
+      document.getElementById('discount').textContent = '- ' + BRL.format(discount);
+      document.getElementById('total').textContent = BRL.format(total);
+
+      // Floating count
+      document.getElementById('cartCount').textContent = totalQty;
+
+      // Empty state
+      const hasItems = totalQty > 0;
+      emptyMsg.style.display = hasItems ? 'none' : 'block';
+
+      // Enable/disable checkout
+      document.getElementById('whatsappCheckout').disabled = !hasItems;
+      document.getElementById('clearCart').disabled = !hasItems;
+    }
+
+    function pulseCartFab(){
+      const fab = document.getElementById('openCart');
+      fab.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}], {duration:300});
+    }
+
+    // ======================= CHECKOUT =======================
+    function buildWhatsAppMessage(){
+      let lines = [];
+      lines.push('🛍️ *Pedido novo*');
+      lines.push('');
+      state.cart.forEach(({name, price})=>{
+        lines.push(`• ${name} — ${BRL.format(price)}`);
+      });
+      const subtotal = Array.from(state.cart.values()).reduce((s,p)=>s+p.price,0);
+      const discount = hasCombo(state.cart) ? COMBO_DISCOUNT : 0;
+      const total = Math.max(0, subtotal - discount);
+      lines.push('');
+      lines.push(`Itens: ${state.cart.size}`);
+      lines.push(`Subtotal: ${BRL.format(subtotal)}`);
+      lines.push(`Desconto: - ${BRL.format(discount)}`);
+      lines.push(`*Total: ${BRL.format(total)}*`);
+      lines.push('');
+      lines.push('Por favor, confirme a forma de pagamento e o e-mail/WhatsApp para entrega dos acessos.');
+      return lines.join('%0A');
+    }
+
+    function openWhatsAppCheckout(){
+      if(state.cart.size === 0) return;
+      const msg = buildWhatsAppMessage();
+      const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${msg}`;
+      window.open(url, '_blank', 'noopener');
+    }
+
+    // ======================= DRAWER =======================
+    function openDrawer(){ document.getElementById('cartDrawer').classList.add('open'); }
+    function closeDrawer(){ document.getElementById('cartDrawer').classList.remove('open'); }
+
+    // ======================= INIT =======================
+    document.getElementById('year').textContent = new Date().getFullYear();
+    document.getElementById('ruleText').textContent = 'Combo Spotify + YouTube: R$ 3,00 de desconto';
+
+    renderProducts();
+    updateCartUI();
+
+    // Cart listeners
+    document.getElementById('openCart').addEventListener('click', openDrawer);
+    document.getElementById('closeCart').addEventListener('click', closeDrawer);
+    document.getElementById('whatsappCheckout').addEventListener('click', openWhatsAppCheckout);
+    document.getElementById('clearCart').addEventListener('click', ()=>{
+      state.cart.clear();
+      updateCartUI();
+      updateAllButtons();
+    });
+
+    // ======= Fundo Matrix =======
+    const canvasA = document.getElementById('matrixA');
+    const canvasB = document.getElementById('matrixB');
+    const ctxA = canvasA.getContext('2d');
+    const ctxB = canvasB.getContext('2d');
+
+    function resize(){
+      canvasA.width = window.innerWidth; canvasA.height = window.innerHeight;
+      canvasB.width = window.innerWidth; canvasB.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize); resize();
+
+    const letters = ['0','1']; const fontSize = 14;
+    let columns; let dropsA; let dropsB;
+    function resetDrops(){
+      columns = Math.floor(canvasA.width / fontSize);
+      dropsA = Array(columns).fill(0);
+      dropsB = Array(columns).fill(canvasB.height / fontSize);
+    }
+    resetDrops(); window.addEventListener('resize', resetDrops);
+
+    function draw(){
+      ctxA.fillStyle = 'rgba(0, 0, 0, 0.05)'; ctxA.fillRect(0, 0, canvasA.width, canvasA.height);
+      ctxB.fillStyle = 'rgba(0, 0, 0, 0.05)'; ctxB.fillRect(0, 0, canvasB.width, canvasB.height);
+
+      ctxA.fillStyle = '#0f0'; ctxA.font = fontSize + 'px monospace';
+      ctxB.fillStyle = '#0f0'; ctxB.font = fontSize + 'px monospace';
+
+      for(let i=0;i<dropsA.length;i++){
+        const text = letters[Math.floor(Math.random()*letters.length)];
+        ctxA.fillText(text, i*fontSize, dropsA[i]*fontSize);
+        dropsA[i]++; if(dropsA[i]*fontSize > canvasA.height && Math.random() > 0.975) dropsA[i]=0;
+      }
+      for(let i=0;i<dropsB.length;i++){
+        const text = letters[Math.floor(Math.random()*letters.length)];
+        ctxB.fillText(text, i*fontSize, dropsB[i]*fontSize);
+        dropsB[i]--; if(dropsB[i]*fontSize < 0 && Math.random() > 0.975) dropsB[i] = canvasB.height/fontSize;
+      }
+      requestAnimationFrame(draw);
+    }
+    draw();
+  </script>
+</body>
+</html>
